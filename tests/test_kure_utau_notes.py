@@ -118,3 +118,18 @@ def test_fallbacks(tmp_path: Path, clean_cache: None, monkeypatch: pytest.Monkey
     assert np.all(np.isfinite(y))
     assert abs(len(y) - total_ms * FS / 1000) <= 0.006 * FS
     assert np.sqrt(np.mean(y**2)) > 0.01 and np.max(np.abs(y)) < 0.999
+
+
+def test_l2r_flags(tmp_path: Path, clean_cache: None) -> None:
+    """L2R の F / T を上流の flag と共存して解析し、指定しても鳴る。"""
+    src = tmp_path / 'ka.wav'
+    _source_wav(src)
+    out = tmp_path / 'out.wav'
+    r = KureResampler(
+        str(src), str(out), 'E5', 100, 'g-5F50T-6Hb120', OTO['offset'], 500,
+        OTO['consonant'], OTO['cutoff'], 100, 0, f'!{TEMPO}', 'AA',
+    )  # fmt: skip
+    assert r.extra_flags == {'F': 50, 'T': -6}
+    assert r.flags['g'] == -5 and r.flags['Hb'] == 120
+    y, _ = sf.read(out)
+    assert np.all(np.isfinite(y)) and np.sqrt(np.mean(y**2)) > 0.01

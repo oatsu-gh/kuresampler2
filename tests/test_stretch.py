@@ -9,6 +9,7 @@ from scipy.signal import lfilter
 pytest.importorskip('pyllsm2')
 from kuresampler2.layer1_utils import akima, copy_params
 from kuresampler2.stretch import detect_transients, smooth_layer1, stretch_frames
+from kuresampler2.timing import resample_timing
 
 from nnsvs import llsm
 
@@ -103,6 +104,27 @@ def test_vuv_fade_and_transient(params: llsm.LLSMParams) -> None:
     vt = np.zeros((n, NFFT // 2 + 1))
     vt[n // 2 :] = 20.0
     assert np.where(detect_transients(vt))[0].tolist() == [n // 2]
+
+
+def test_transient_protect_only_in_consonant(params: llsm.LLSMParams) -> None:
+    """過渡部の最近傍保持は子音部 (原音の con より前) だけ: 母音の伸長部では補間する。"""
+    p = copy_params(params)
+    n, k = len(p.f0), 80  # 過渡部 (vt の段差) を母音の中 (con より後) に置く
+    p.vt[k:] += 20.0
+    assert detect_transients(p.vt)[k]
+    tm = resample_timing(
+        n, thop_origin=FP / 1000, thop=FP / 1000, velocity=100, offset=0, cutoff=0,
+        consonant=200, length=2000, fill=0, loop=False, frame_offset=0.0,
+    )  # fmt: skip
+    assert tm.consonant.any() and not tm.consonant.all()
+    assert np.all(tm.src_pos[tm.consonant] < 40 + 1e-6)  # con = 200 ms = 40 frames
+    near = (np.abs(tm.src_pos - k) < 1) & (np.abs(tm.src_pos % 1 - 0.5) < 0.4)
+    assert near.any() and not tm.consonant[near].any()
+    nearest = np.rint(tm.src_pos[near]).astype(int)
+    everywhere = _stretch(p, tm.src_pos)  # protect=None: 全体で保持
+    np.testing.assert_array_equal(everywhere.vt[near], p.vt[nearest])
+    out = stretch_frames(p, tm.src_pos, fs=FS, frame_period=FP, nfft=NFFT, protect=tm.consonant)
+    assert np.all(np.abs(out.vt[near] - p.vt[nearest]).max(1) > 1.0)  # 補間された
 
 
 def test_smooth_keeps_shape(params: llsm.LLSMParams) -> None:

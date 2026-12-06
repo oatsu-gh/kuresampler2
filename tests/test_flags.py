@@ -7,7 +7,7 @@ import pytest
 from scipy.signal import lfilter
 
 pytest.importorskip('pyllsm2')
-from kuresampler2.flags import FLAG_RANGES, apply_flags, flag_value
+from kuresampler2.flags import FLAG_RANGES, apply_flags, flag_value, parse_extra_flags
 from kuresampler2.layer1_utils import copy_params
 
 from nnsvs import llsm
@@ -87,9 +87,37 @@ def test_spectral_flags(params: llsm.LLSMParams) -> None:
     peak = int(np.argmax(params.vt[v][20, 20:400])) + 20
     out = apply_flags(params, {'g': 100}, fs=FS, nfft=NFFT)
     assert int(np.argmax(out.vt[v][20, 20:400])) + 20 < peak  # formants down
-    out = apply_flags(params, {'F': 0}, fs=FS, nfft=NFFT, pitch_ratio=2.0)
-    assert int(np.argmax(out.vt[v][20, 20:400])) + 20 > peak  # formants follow the pitch
     for flags in ({'T': 6}, {'T': -6}, {'D': 100}, {'Hr': 100}, {'B': 0}, {'Hb': 0, 'Hv': 0}):
         out = apply_flags(params, flags, fs=FS, nfft=NFFT)
         y = llsm.synthesize(out, FS, FP, seed=0)
         assert np.all(np.isfinite(y)), flags
+
+
+def test_parse_extra_flags() -> None:
+    """F / T は上流の flag と共存して読める (上流の flag_re は F / T を拾わない)."""
+    from util.parse_utau import flag_re
+
+    assert parse_extra_flags('F50T-6') == {'F': 50, 'T': -6}
+    s = 'g-5B30F0Hb120T+3t10Y5'
+    assert parse_extra_flags(s) == {'F': 0, 'T': 3}
+    assert dict(flag_re.findall(s)) == {'g': '-5', 'B': '30', 'Hb': '120', 't': '10'}
+    assert parse_extra_flags('Hv50/t-3') == {}
+
+
+def _peak(p: llsm.LLSMParams, v: np.ndarray) -> int:
+    return int(np.argmax(p.vt[v][20, 20:400])) + 20
+
+
+def test_formant_follow_direction(params: llsm.LLSMParams) -> None:
+    """F100: ピッチを上げるとフォルマントも上がる。F0: 動かない (llsm の包絡のまま)."""
+    v = params.f0 > 0
+    peak = _peak(params, v)
+    up = apply_flags(params, {'F': 100}, fs=FS, nfft=NFFT, pitch_ratio=1.5)
+    assert _peak(up, v) > peak
+    assert _peak(apply_flags(params, {}, fs=FS, nfft=NFFT, pitch_ratio=1.5), v) == _peak(up, v)
+    half = apply_flags(params, {'F': 50}, fs=FS, nfft=NFFT, pitch_ratio=1.5)
+    assert peak < _peak(half, v) < _peak(up, v)
+    fixed = apply_flags(params, {'F': 0}, fs=FS, nfft=NFFT, pitch_ratio=1.5)
+    np.testing.assert_array_equal(fixed.vt, params.vt)
+    small = apply_flags(params, {'F': 100}, fs=FS, nfft=NFFT, pitch_ratio=1.03)
+    np.testing.assert_array_equal(small.vt, params.vt)  # |ratio - 1| < 0.05 はスキップ

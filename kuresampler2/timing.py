@@ -21,6 +21,7 @@ class Timing:
     """``resample_timing`` の結果。時刻は秒、フレーム位置は原音のフレーム番号 (小数)。"""
 
     src_pos: np.ndarray  # (n_out,) 出力フレームごとの原音フレーム位置
+    consonant: np.ndarray  # (n_out,) bool, 原音の con より前 (子音部) の出力フレーム
     new_start: float  # 出力 wav 上のノート開始時刻
     new_end: float  # 出力 wav 上のノート終了時刻
     new_con: float  # 出力 wav 上の子音終了 (伸縮開始) 時刻
@@ -125,8 +126,9 @@ def resample_timing(
         if raw_stretch_length <= 1e-6
         else t_area_origin[-1]
     )
+    is_consonant = stretched_t < vel * con
     t_src = np.where(
-        stretched_t < vel * con,
+        is_consonant,
         stretched_t / vel,
         con + (stretched_t - vel * con) / scaling_ratio,
     )
@@ -144,6 +146,7 @@ def resample_timing(
     new_end = (length_req + con * vel) - cut_left * thop
     return Timing(
         src_pos=src_pos.astype(np.float64),
+        consonant=is_consonant,
         new_start=float(new_start),
         new_end=float(new_end),
         new_con=float(new_end - length_req),

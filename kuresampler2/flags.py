@@ -18,16 +18,19 @@ Ported in part from L2R (GPL-3), ``csharp/samples/UtauEngine_NewGen/``:
 |      |                    |             | ``-0.06 g`` semitones) on vt and psd; g > 0 lowers formants  |
 | B    | 0..100 (50)        | L2R         | breathiness (vt attenuation, psd gain with formant coupling, |
 |      |                    |             | air shelf, organic texture, eenv jitter)                     |
-| F    | 0..100 (100)       | L2R         | formant follow; needs ``pitch_ratio``                        |
+| F    | 0..100 (100)       | L2R         | formant follow on vt: ``1 + (pitch_ratio - 1) F / 100``;     |
+|      |                    |             | F100 follows the pitch, F0 keeps the llsm envelope (needs    |
+|      |                    |             | ``pitch_ratio``; the direction is inverted from L2R)         |
 | T    | -12..12 (0)        | L2R         | spectral tilt dB/oct on vt, formant peaks kept               |
 | D    | 0..100 (0)         | L2R         | HNR enhancement: SNR-adaptive psd reduction (<= 6 dB)        |
 
 Handled elsewhere (not layer 1): ``t`` (pitch), ``A``, ``P``, ``HG``, ``G``, ``He``,
 ``e`` / ``l`` (timing / post-processing). Not supported: ``Ho`` (openness), L2R
 ``U``, ``K``, ``Q``, ``Y``, ``J`` and the bool flags. ``F`` and ``T`` are not in
-the upstream flag regex; the caller has to parse them itself.
+the upstream flag regex; use :func:`parse_extra_flags`.
 """
 
+import re
 from collections.abc import Mapping
 
 import numpy as np
@@ -56,10 +59,18 @@ FLAG_RANGES: dict[str, tuple[int, int, int]] = {
     'T': (0, -12, 12),
     'D': (0, 0, 100),
 }
+# L2R Cli/FlagSet.cs; no upstream flag name contains 'F' or 'T'
+EXTRA_FLAG_RE = {'F': re.compile(r'F(\d+)'), 'T': re.compile(r'T([+-]?\d+)')}
 MIN_GAIN = 1e-5  # -100 dB for Hb0 / Hv0
 HR_FREQ, HR_BW, HR_DB = 3000.0, 600.0, 6.0
 MAX_TILT_DB = 18.0
 PSD_PHYS_SCALE = 2.0 / 44100.0  # layer0.c PSD convention (HnrEffect)
+
+
+def parse_extra_flags(flags: str) -> dict[str, int]:
+    """Parse ``F`` and ``T`` (not in the upstream ``flag_re``) from a UTAU flag string."""
+    s = flags.replace('/', '')
+    return {k: int(m.group(1)) for k, r in EXTRA_FLAG_RE.items() if (m := r.search(s))}
 
 
 def flag_value(flags: Mapping[str, int | None], name: str) -> int:
@@ -84,7 +95,7 @@ def apply_flags(
         flags: Parsed flags; unknown names are ignored.
         fs: Sampling rate.
         nfft: FFT size of ``vt``.
-        pitch_ratio: (T,) or scalar new f0 / source f0, used by ``F``.
+        pitch_ratio: (T,) or scalar new f0 / source f0, used by ``F`` (None skips ``F``).
 
     Returns:
         New parameters.
@@ -109,10 +120,9 @@ def apply_flags(
         r = 2 ** (-g / 200)
         p.vt[v] = resample_axis(p.vt[v], r)
         p.psd = resample_axis(p.psd, r)
-    if (f := flag_value(flags, 'F')) != 100 and pitch_ratio is not None:
+    if (f := flag_value(flags, 'F')) != 0 and pitch_ratio is not None:
         pr = np.broadcast_to(np.asarray(pitch_ratio, np.float64), p.f0.shape)
-        target = 1 + (pr - 1) * f / 100
-        shift = pr / target
+        shift = 1 + (pr - 1) * f / 100
         rows = v & (np.abs(pr - 1) >= 0.05)
         p.vt[rows] = resample_axis(p.vt[rows], shift[rows])
     if (tilt := flag_value(flags, 'T')) != 0:

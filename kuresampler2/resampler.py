@@ -1,6 +1,7 @@
 """LLSM layer1 で分析・伸縮・合成する ``Resampler``。
 
-``__init__`` (UTAU 引数と flag の解析) と ``render`` (統計) は上流を継承し、
+``__init__`` (UTAU 引数と flag の解析) と ``render`` (統計) は上流を継承し
+(上流が解析しない L2R の ``F`` / ``T`` flag は ``__init__`` で追加解析する)、
 ``get_features`` / ``generate_features`` / ``resample`` を override する。
 ``pitch_curve`` と ``amplitude_modulation`` は openhachimi/hifisampler (Apache-2.0)
 commit 9bd0dfc の ``backend/resampler.py`` 478-497, 586-611 行から移植した。
@@ -42,6 +43,7 @@ def _linear_stretch(
     fs: int,  # stretch.stretch_frames と同じ signature
     frame_period: float,
     nfft: int,
+    protect: np.ndarray | None = None,
 ) -> LLSMParams:
     """``stretch.stretch_frames`` の仮実装: 連続量は線形補間、F0・位相・nhar は最近傍。"""
     n = len(params.f0)
@@ -70,7 +72,14 @@ def _replace_f0(params: LLSMParams, f0_new: np.ndarray, *, fs: int, nfft: int) -
     return dataclasses.replace(params, f0=f0, nhar=nhar)
 
 
-def _no_flags(params: LLSMParams, flags: dict, *, fs: int, nfft: int) -> LLSMParams:
+def _no_flags(
+    params: LLSMParams,
+    flags: Mapping[str, int | None],
+    *,
+    fs: int,
+    nfft: int,
+    pitch_ratio: np.ndarray | float | None = None,
+) -> LLSMParams:
     """``flags.apply_flags`` の仮実装: 何もしない。"""
     return params
 
@@ -84,9 +93,13 @@ try:
 except ImportError:
     shift_pitch = _replace_f0
 try:
-    from kuresampler2.flags import apply_flags
+    from kuresampler2.flags import apply_flags, parse_extra_flags
 except ImportError:
     apply_flags = _no_flags
+
+    def parse_extra_flags(flags: str) -> dict[str, int]:
+        """``flags.parse_extra_flags`` の仮実装: 何も解析しない。"""
+        return {}
 
 
 # ---------------------------------------------------------------- helpers
@@ -162,6 +175,31 @@ def _to_rate(x: np.ndarray, fs_in: int, fs_out: int) -> np.ndarray:
 class KureResampler(Resampler):
     """LLSM layer1 を使う ``Resampler``。設定は ``KURE_CONFIG`` を参照する。"""
 
+    def __init__(  # 上流と同じ signature
+        self,
+        in_file: str | Path,
+        out_file: str | Path,
+        pitch: str,
+        velocity: float,
+        flags: str = '',
+        offset: float = 0,
+        length: float = 1000,
+        consonant: float = 0,
+        cutoff: float = 0,
+        volume: float = 100,
+        modulation: float = 0,
+        tempo: str = '!100',
+        pitch_string: str = 'AA',
+        *,
+        auto_render: bool = True,
+    ) -> None:
+        """上流の解析に加えて ``F`` / ``T`` を解析する (上流 ``__init__`` が render するので先に)。"""
+        self.extra_flags = parse_extra_flags(flags)
+        super().__init__(
+            in_file, out_file, pitch, velocity, flags, offset, length, consonant, cutoff,
+            volume, modulation, tempo, pitch_string, auto_render=auto_render,
+        )  # fmt: skip
+
     def _cache_path(self) -> Path:
         cfg = KURE_CONFIG
         return self.in_file.with_name(
@@ -169,8 +207,7 @@ class KureResampler(Resampler):
         )
 
     def get_features(self) -> LLSMParams:  # 返り値の型が上流と異なる
-        """LLSM 分析結果をキャッシュから読む (無ければ分析)。flag はキャッシュ後に当てる。"""
-        cfg = KURE_CONFIG
+        """LLSM 分析結果をキャッシュから読む (無ければ分析)。flag は ``resample`` で当てる。"""
         path = self._cache_path()
         force = self.flags.get('G', 0) != 0
         with cache_manager.get_lock(path):
@@ -184,8 +221,7 @@ class KureResampler(Resampler):
                     force_generate=force,
                     source_path=self.in_file,
                 )
-        params = params_from_dict(feats)
-        return apply_flags(params, self.flags, fs=cfg.sample_rate, nfft=cfg.nfft)
+        return params_from_dict(feats)
 
     def generate_features(self, features_path: Path) -> dict[str, np.ndarray]:
         """原音を LLSM layer1 で分析する (F0 は Harvest、``llsm.analyze`` で refine)。"""
@@ -204,7 +240,7 @@ class KureResampler(Resampler):
         return params_to_dict(params)
 
     def resample(self, features: LLSMParams) -> None:  # 引数の型が上流と異なる
-        """時間の対応 → 伸縮 → ピッチ → 合成 → 後処理 → 保存。"""
+        """時間の対応 → 伸縮 → flag → ピッチ → 合成 → 後処理 → 保存。"""
         if str(self.out_file).strip().lower() in _NULL_OUTPUTS:
             logging.info('Null output file. Skipping...')
             return
@@ -226,13 +262,21 @@ class KureResampler(Resampler):
             frame_offset=0.0,
         )
         t_synth0 = time.perf_counter()
-        p = stretch_frames(
-            features, tm.src_pos, fs=fs, frame_period=cfg.frame_period, nfft=cfg.nfft
+        p = stretch_frames(  # 過渡部の保持は子音部だけ (L2R)
+            features,
+            tm.src_pos,
+            fs=fs,
+            frame_period=cfg.frame_period,
+            nfft=cfg.nfft,
+            protect=tm.consonant,
         )
         t = np.arange(len(p.f0)) * thop
         pitch_render, f0_render = pitch_curve(
             self.pitchbend, self.pitch, self.flags, self.tempo, tm.new_start, t
         )
+        pitch_ratio = np.where(p.f0 > 0, f0_render / np.maximum(p.f0, 1e-6), 1.0)
+        flags = {**self.flags, **self.extra_flags}
+        p = apply_flags(p, flags, fs=fs, nfft=cfg.nfft, pitch_ratio=pitch_ratio)
         p = shift_pitch(p, f0_render, fs=fs, nfft=cfg.nfft)
         if cfg.synth_backend != 'llsm':
             raise NotImplementedError(f'synth_backend {cfg.synth_backend!r} is not supported yet')
