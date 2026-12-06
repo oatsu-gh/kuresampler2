@@ -75,8 +75,11 @@ def test_gains(params: llsm.LLSMParams) -> None:
     assert abs(s - s0) < 0.1 and abs(n - n0 - 6.02) < 0.2
     s, n = _levels(apply_flags(params, {'Hv': 50}, fs=FS, nfft=NFFT))
     assert abs(s - s0 + 6.02) < 0.2 and abs(n - n0) < 0.1
-    s, n = _levels(apply_flags(params, {'B': 100}, fs=FS, nfft=NFFT))
+    out = apply_flags(params, {'B': 100}, fs=FS, nfft=NFFT)
+    s, n = _levels(out)
     assert s < s0 - 20 and n > n0 + 6
+    # the level goes through psd only; scaling edc would just thin the eenv depth
+    np.testing.assert_array_equal(out.edc, params.edc)
 
 
 def test_spectral_flags(params: llsm.LLSMParams) -> None:

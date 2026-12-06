@@ -154,7 +154,6 @@ def _breathiness(p: LLSMParams, ratio: float) -> None:
     if ratio > 0:
         psd = np.maximum(PSD_FLOOR_DB, psd + _organic_texture(len(p.f0), npsd, ratio))
     p.psd = psd
-    p.edc = np.maximum(0.0, p.edc * 10 ** (noise_gain / 20))
     if ratio > 0:
         frames = np.arange(len(p.f0))
         ch = np.arange(p.eenv_ampl.shape[1])
