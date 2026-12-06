@@ -14,6 +14,12 @@ stretched position, only on frames whose voicing matches the output frame.
   replaced by the residual at the cursor.
 
 Regions with a local stretch <= 1.05 are left untouched (identity).
+
+Unlike L2R, the noise power (PSD + PSDRES) of the transferred frames is finally
+matched to the interpolated input over +-75 ms (:func:`match_noise_level`). The
+residual clamp and the decorrelation of texture and trend (a loud burst copied to
+quiet positions and vice versa) otherwise lower the level: -0.7 dB on average and
+down to -5 dB on real vowels.
 """
 
 import numpy as np
@@ -30,6 +36,7 @@ PSDRES_CLAMP = 20.0
 EENV_CLAMP = 0.7
 EENV_DEPTH_LIMIT = 2.5
 IDENTITY_STRETCH = 1.05
+LEVEL_LIMIT_DB = 12.0
 
 
 def local_residuals(
@@ -114,6 +121,42 @@ def _delta(rr: np.ndarray, ok: np.ndarray, tex: int, a: int, b: int, r: float) -
     return rr[tex] - lerp(rr[a] * ok[a], rr[b] * ok[b], r)
 
 
+def _noise_power(p: LLSMParams) -> np.ndarray:
+    """Linear noise power per frame, (T,): mean over bins of PSD + PSDRES."""
+    db = p.psd if p.psdres is None else p.psd + p.psdres
+    return np.mean(10 ** (db / 10), 1)
+
+
+def match_noise_level(
+    ref: LLSMParams, out: LLSMParams, mask: np.ndarray, radius: int
+) -> np.ndarray:
+    """Make the local noise power of ``out`` equal to that of ``ref`` (in place).
+
+    Args:
+        ref: Reference parameters (the interpolated frames).
+        out: Parameters to correct (same length); ``psd`` is shifted.
+        mask: (T,) frames to correct; the power is summed over these only.
+        radius: Half window in frames.
+
+    Returns:
+        (T,) applied gain in dB (0 outside ``mask``).
+
+    """
+    t = len(mask)
+    gain = np.zeros(t)
+    if not mask.any():
+        return gain
+    lo = np.maximum(np.arange(t) - radius, 0)
+    hi = np.minimum(np.arange(t) + radius, t - 1) + 1
+    cs_ref = np.r_[0.0, np.cumsum(np.where(mask, _noise_power(ref), 0.0))]
+    cs_out = np.r_[0.0, np.cumsum(np.where(mask, _noise_power(out), 0.0))]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        g = 10 * np.log10((cs_ref[hi] - cs_ref[lo]) / (cs_out[hi] - cs_out[lo]))
+    gain = np.where(mask & np.isfinite(g), np.clip(g, -LEVEL_LIMIT_DB, LEVEL_LIMIT_DB), 0.0)
+    out.psd += gain[:, None]
+    return gain
+
+
 def local_stretch(src_pos: np.ndarray) -> np.ndarray:
     """Output frames per source frame, (T_out,)."""
     pos = np.asarray(src_pos, np.float64)
@@ -177,11 +220,13 @@ def transfer_noise_texture(
     i2 = np.minimum(i1 + 1, n - 1)
     t = pos - i1
     cursor = _Cursor(voiced, frames_of(WINDOW_MS, frame_period))
+    done = np.zeros(len(pos), bool)
     for j in range(len(pos)):
         out_voiced = bool(res.f0[j] > 0)
         tex = cursor.next(float(pos[j]), out_voiced, float(stretch[j]))
         if tex is None or skip[j]:
             continue
+        done[j] = True
         a, b, r = i1[j], i2[j], t[j]
         if (
             res.psdres is not None
@@ -211,4 +256,5 @@ def transfer_noise_texture(
                 lim, np.minimum(scale, EENV_DEPTH_LIMIT * res.edc[j] / np.where(lim, s, 1)), scale
             )
             res.eenv_ampl[j] *= scale[:, None]
+    match_noise_level(out, res, done, radius)
     return res

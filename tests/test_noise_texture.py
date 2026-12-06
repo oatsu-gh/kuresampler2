@@ -48,6 +48,10 @@ def _same(a: llsm.LLSMParams, b: llsm.LLSMParams) -> bool:
     )
 
 
+def _power_db(level_db: np.ndarray) -> float:
+    return float(10 * np.log10(np.mean(10 ** (level_db / 10))))
+
+
 def test_local_residuals() -> None:
     """Local residuals."""
     x = np.arange(10.0)[:, None] * np.ones((1, 2))
@@ -56,6 +60,24 @@ def test_local_residuals() -> None:
     np.testing.assert_allclose(res[2:-2], 0)
     res, ok = local_residuals(x, np.r_[np.ones(2, bool), np.zeros(8, bool)], 2, 100.0)
     assert not ok[:2].any() and ok[2:].all()  # < 3 neighbours of the same voicing
+
+
+def test_texture_keeps_level(params: llsm.LLSMParams) -> None:
+    """Texture transfer keeps the PSD power, even with loud frames beyond PSD_CLAMP."""
+    p = dataclasses.replace(params, psd=params.psd.copy())
+    p.psd[::12] += 15.0
+    n = len(p.f0)
+    pos = np.linspace(0, n - 1, 3 * n)
+    plain = stretch_frames(p, pos, fs=FS, frame_period=FP, nfft=NFFT)
+    tex = transfer_noise_texture(p, plain, pos, frame_period=FP)
+
+    def level(q: llsm.LLSMParams) -> np.ndarray:
+        db = q.psd if q.psdres is None else q.psd + q.psdres
+        return 10 * np.log10(np.mean(10 ** (db / 10), 1))
+
+    # L2R (no level matching): -1.9 dB
+    assert abs(_power_db(level(tex)) - _power_db(level(plain))) < 0.5
+    assert np.std(level(tex) - level(plain)) > 1.0  # the texture itself is kept
 
 
 def test_identity(params: llsm.LLSMParams) -> None:

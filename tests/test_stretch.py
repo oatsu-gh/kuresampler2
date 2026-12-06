@@ -92,10 +92,8 @@ def test_stretch_synthesis(params: llsm.LLSMParams, ratio: float) -> None:
         v0, v1 = int(0.15 * FS), int(0.15 * FS * ratio)
         assert abs(_db(s[v1:]) - _db(s_ref[v0:])) < 1.0
         # Noise-level bounds from 474 real vowels x ratio 0.5-4 x 3 seeds
-        # (.temp/kure_noise_threshold.md): base |d| <= 2.63 dB; the texture transfer
-        # lowers the level (PSD_CLAMP clips loud frames): -5.18 <= d, p99.9 3.29 dB.
-        lo, hi = (-6.0, 3.0) if extra else (-3.0, 3.0)
-        assert lo < _db(nz[v1:]) - _db(n_ref[v0:]) < hi
+        # (.temp/kure_noise_threshold.md): |d| <= 2.63 dB with and without the texture.
+        assert abs(_db(nz[v1:]) - _db(n_ref[v0:])) < 3.0
 
 
 def test_vuv_fade_and_transient(params: llsm.LLSMParams) -> None:
