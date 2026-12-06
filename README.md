@@ -1,4 +1,4 @@
-# kuresampler
+# kuresampler2
 
 WORLD と ニューラルボコーダーを利用した UTAU エンジンです。自然なクロスフェードと高品質な出音の両立を目指します。
 
