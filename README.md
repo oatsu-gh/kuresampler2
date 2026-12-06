@@ -9,6 +9,7 @@ WORLD と ニューラルボコーダーを利用した UTAU エンジンです�
 - [libllsm2 (Sleepwalking)](https://github.com/Sleepwalking/libllsm2) の特徴量を使用することで、mel や WORLD よりも高品質化を図る。
 - [hifisampler (openhamachi)](https://github.com/openhachimi/hifisampler/) を fork してベース設計にすることで、OpenUtau での安定動作を図る。
 - [L2R](https://github.com/bullets1234/libllsm2) を参考にして、llsm2 layer1 の高品質な伸縮を図る。
+- wavehax をボコーダーとして採用することで、自然な音声出力をはかる。
 
 ## 使い方
 
@@ -52,7 +53,7 @@ WORLD と ニューラルボコーダーを利用した UTAU エンジンです�
 
 ### ボコーダーモデルのつくりかた / How to make your vocoder model
 
-- wavファイルを用意すれば nnsvs で uSFGAN ボコーダーモデルを自作可能です。
+- wavファイルを用意すれば nnsvs で wavhax ボコーダーモデルを自作可能です。
 
 ### フラグ / Flags
 
@@ -63,25 +64,5 @@ WORLD と ニューラルボコーダーを利用した UTAU エンジンです�
 | ---------- | ----- | ------------- | ------------------------------------------------------------------------------ |
 | e (準備中) | -     | default: True | wav の伸縮方法。通常はループ方式で、このフラグを設定するとストレッチ式になる。 |
 
-## Special Thanks
-
-LEIRH (https://x.com/LEIRHds)
-
 ## 更新履歴
 
-### 0.0.1-alpha
-
-- 初配布
-
-### 0.0.1
-
-- 声が幼く聞こえる不具合を修正
-- g フラグや B フラグ適用時にWAV合成できない不具合を修正 (同梱のPyRwuを改造)
-- g フラグのフォルマントシフトのスケールを log から mel に変更 (同梱のPyRwuを改造)
-- reinstall_torch.bat を追加
-
-### 0.1.0
-
-- FastAPI を使用した サーバー & クライアントモードを追加。これにより、レンダリング高速化。
-  - resampler として kuresampler_K_Client.exe / kuresampler_R_Client.exe を指定して使用。
-- OpenUtau 対応
