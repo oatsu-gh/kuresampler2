@@ -1,0 +1,9 @@
+# kuresampler2 の追加依存 (上流の requirements.txt に加えて入れる)
+nnsvs  # LLSM 分析 (nnsvs.llsm), oatsu-gh fork
+pyllsm2  # libllsm2 の wrapper (GPL-3)
+pyworld  # F0 推定 (Harvest)
+# wavehax  # 合成 (保留: 本学習の後)
+# test 用
+PyWavTool
+pytest
+pytest-asyncio
