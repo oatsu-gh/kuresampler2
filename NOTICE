@@ -1,0 +1,17 @@
+kuresampler2
+Copyright (c) oatsu
+
+This product is a fork of hifisampler and is distributed as a whole under the
+GNU General Public License v3.0 (because of pyllsm2 / libllsm2 and code derived
+from L2R).
+
+Portions of this product are derived from hifisampler
+(https://github.com/openhachimi/hifisampler), licensed under the Apache License,
+Version 2.0 (see LICENSE). The upstream files are kept unmodified. The following
+new files contain code copied and modified from upstream commit 9bd0dfc
+(backend/resampler.py):
+  - kuresampler2/timing.py
+  - kuresampler2/resampler.py (pitch_curve, amplitude_modulation, _postprocess)
+
+Files under kuresampler2/ that are derived from L2R carry their own GPL-3.0
+headers.
