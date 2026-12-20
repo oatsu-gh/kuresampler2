@@ -3,7 +3,7 @@ name = "hifisampler"
 version = "0.1.2"
 description = "A new UTAU resampler based on pc-nsf-hifigan and straycatresampler for virtual singer."
 readme = "README.md"
-requires-python = ">=3.11, <3.13"
+requires-python = ">=3.12, <3.15"
 dependencies = [
     "aiohttp>=3.14.4",
     "filelock>=4.2.1",
@@ -17,9 +17,20 @@ dependencies = [
     "scipy>=1.15.2",
     "soundfile>=0.13.1",
     "torch>=2.6.0",
+    # kuresampler2 追加依存
+    "h5py",
+    "nnsvs",
+    "pyllsm2",
+    "pyworld",
+    "PyWavTool",
 ]
 
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "ruff"]
+
 [tool.uv]
+# pyworld / pysptk の build が pkg_resources を使う
+build-constraint-dependencies = ["setuptools<81"]
 required-environments = [
     "sys_platform == 'win32' and platform_machine == 'AMD64'",
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
@@ -27,6 +38,9 @@ required-environments = [
 ]
 
 [tool.uv.sources]
+nnsvs = { path = "../nnsvs", editable = true }
+pyllsm2 = { path = "../pyllsm2", editable = true }
+PyWavTool = { path = "../PyWavTool", editable = true }
 torch = [
   { index = "pytorch-cu129", marker = "sys_platform == 'win32' or sys_platform == 'linux'" },
 ]

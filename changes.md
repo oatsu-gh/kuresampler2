@@ -9,6 +9,7 @@
 
 コード (`backend/`, `util/`, `config.py`, `hifiserver.py` 等) は変更していない。
 変更したのは README の整理 (`README.md` の差し替え、`README_zh_cn.md` → `README_hifisampler_zh_cn.md`) と `.gitattributes` のみ。
+`pyproject.toml` / `uv.lock` / `.python-version` は `uv sync` で test 環境を作れるよう変更 (Python 3.14、追加依存と ../nnsvs ../pyllsm2 ../PyWavTool の editable 指定、dev group、build-constraint setuptools<81)。
 上流の変更は `tests/test_kure_upstream_contract.py` で検知する (コピー範囲の hash、signature、patch 点)。
 
 ## 追加ファイル
