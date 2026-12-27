@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 from typing import Dict, Any, Optional, Tuple, Union
 import numpy as np
-import torch
+from util.lazy_torch import torch
 
 _MAX_FEATURES_RAM_ITEMS = 128
 _MAX_HNSEP_RAM_ITEMS = 64

@@ -1,6 +1,6 @@
 # kuresampler2
 
-hifisampler の fork。上流のファイルは変えず、`kuresampler2/` パッケージで LLSM layer1 の分析・伸縮・合成を足す。設計は [Plan.md](Plan.md)。
+hifisampler の fork。上流の処理は変えず、`kuresampler2/` パッケージで LLSM layer1 の分析・伸縮・合成を足す。設計は [Plan.md](Plan.md)。
 
 ## 使い方
 
@@ -29,6 +29,7 @@ V/UV が 0/1 のモデルと有声度 (0〜1) のモデルは、ONNX の metadat
 - `kuresampler2/timing.py`: 上流 `resample()` の時間の対応 (vel/offset/cutoff/loop/fill) を純関数にしたもの。
 - `kuresampler2/vocoder.py`: wavehax (ONNX) による合成。励起 (倍音の波形) は numpy で作る。
 - `kuresampler2/patch.py`: `backend.server.Resampler` を差し替える (唯一の monkeypatch)。
+- `util/lazy_torch.py`: PyTorch を使うときだけ読み込む (LLSM と wavehax の処理では読み込まない)。
 - 分析キャッシュ: 原音の横に `<stem>_llsm_<rate>_<period>ms.npz`。
 
 ## テスト

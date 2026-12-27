@@ -3,8 +3,7 @@
 
 import threading
 import numpy as np
-import torch
-import torch.nn.functional as F
+from util.lazy_torch import F, torch
 
 from util.utils import slaney_mel_filterbank
 

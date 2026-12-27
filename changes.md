@@ -7,8 +7,12 @@
 
 ## 上流ファイル
 
-コード (`backend/`, `util/`, `config.py`, `hifiserver.py` 等) は変更していない。
-変更したのは README の整理 (`README.md` の差し替え、`README_zh_cn.md` → `README_hifisampler_zh_cn.md`) と `.gitattributes` のみ。
+処理は変更していない。`import torch` だけを `from util.lazy_torch import torch` に替え、使うときに読み込むようにした
+(`config.py`, `backend/{models,resampler}.py`, `util/{audio,cache_manager,model_loader,wav2mel}.py`)。
+`config.py` は、環境変数 `HIFISAMPLER_NO_TORCH` があるとき (`kuresampler2` が設定する) device の判定も省く。
+衝突したときは、上流の版を採ってから import の行を同じように替えればよい。
+
+ほかに変更したのは README の整理 (`README.md` の差し替え、`README_zh_cn.md` → `README_hifisampler_zh_cn.md`) と `.gitattributes` のみ。
 `pyproject.toml` / `uv.lock` / `.python-version` は `uv sync` で test 環境を作れるよう変更 (Python 3.14、追加依存と ../nnsvs ../pyllsm2 ../PyWavTool の editable 指定、dev group、build-constraint setuptools<81)。
 上流の変更は `tests/test_kure_upstream_contract.py` で検知する (コピー範囲の hash、signature、patch 点)。
 
@@ -25,6 +29,7 @@
 | `kuresampler2/flags.py` | UTAU flag の layer1 処理、F / T の解析 | GPL-3 (L2R 由来) |
 | `kuresampler2/layer1_utils.py` | 共通の補間・ノイズ関数 | GPL-3 (L2R 由来) |
 | `kuresampler2/vocoder.py` | wavehax (ONNX) の合成。0/1 の V/UV と有声度をクラスで分ける | GPL-3 (励起は wavehax、MIT 由来) |
+| `util/lazy_torch.py` | PyTorch を最初に使うときに読み込む | GPL-3 |
 | `kuresampler2/patch.py` | `backend.server.Resampler` の差し替え | GPL-3 |
 | `kuresampler2_server.py` | `hifiserver.py` の代わりの起動スクリプト | GPL-3 |
 | `tests/test_kure_*.py`, `tests/test_{stretch,pitch,noise_texture,flags,vocoder}.py` | 契約・timing 一致・UTAU ノート列・layer1 のテスト | GPL-3 |

@@ -1,7 +1,7 @@
 import logging
 import os
 from pathlib import Path
-import torch
+from util.lazy_torch import torch
 import yaml
 
 from config import CONFIG

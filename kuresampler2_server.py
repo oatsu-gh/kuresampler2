@@ -7,6 +7,7 @@ import logging
 import sys
 from pathlib import Path
 
+import kuresampler2  # noqa: F401  # PyTorch なしの設定。config の import より前
 from hifiserver import (
     apply_managed_runtime_config,
     get_lock_file_path,

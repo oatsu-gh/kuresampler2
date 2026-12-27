@@ -3,8 +3,11 @@ import logging
 import os
 from pathlib import Path
 from typing import Any
-import torch
+from util.lazy_torch import torch
 from util.load_config_from_yaml import load_config_from_yaml
+
+# PyTorch を使わない起動 (kuresampler2)。device の判定を省く
+NO_TORCH = bool(os.environ.get("HIFISAMPLER_NO_TORCH"))
 
 
 def _resolve_device(device_pref: Any) -> torch.device:
@@ -68,6 +71,9 @@ class Config:
             if int(getattr(self, field_name, 0)) <= 0:
                 raise ValueError(f"Config '{field_name}' must be > 0, got {getattr(self, field_name)!r}")
         self.device_preference = str(self.device or "auto").strip().lower()
+        if NO_TORCH:
+            self.device = None
+            return
         self.device = _resolve_device(self.device_preference)
         is_rocm = bool(getattr(torch.version, "hip", None))
         if self.device.type == "cuda":

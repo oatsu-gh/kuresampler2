@@ -5,7 +5,7 @@ from pathlib import Path
 import threading
 import uuid
 import numpy as np
-import torch
+from util.lazy_torch import torch
 from config import CONFIG
 from util.cache_manager import cache_manager
 from util.lufs import loudness_norm_fast, resample_poly_fast

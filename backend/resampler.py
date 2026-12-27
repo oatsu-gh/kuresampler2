@@ -2,7 +2,7 @@ import contextlib
 import logging
 import time
 import numpy as np
-import torch
+from util.lazy_torch import torch
 import scipy.interpolate as interp
 from pathlib import Path
 

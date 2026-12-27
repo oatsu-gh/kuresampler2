@@ -7,8 +7,9 @@ from L2R).
 
 Portions of this product are derived from hifisampler
 (https://github.com/openhachimi/hifisampler), licensed under the Apache License,
-Version 2.0 (see LICENSE). The upstream files are kept unmodified. The following
-new files contain code copied and modified from upstream commit 9bd0dfc
+Version 2.0 (see LICENSE). The upstream Python files are kept unmodified except
+that PyTorch is imported on first use (util/lazy_torch.py; see changes.md). The
+following new files contain code copied and modified from upstream commit 9bd0dfc
 (backend/resampler.py):
   - kuresampler2/timing.py
   - kuresampler2/resampler.py (pitch_curve, amplitude_modulation, _postprocess)
