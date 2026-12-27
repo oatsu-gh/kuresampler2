@@ -29,6 +29,8 @@ def main() -> None:
     from filelock import FileLock, Timeout
 
     from kuresampler2 import patch
+    from kuresampler2.config import KURE_CONFIG
+    from kuresampler2.vocoder import get_vocoder
 
     lock_file_path = get_lock_file_path(port=args.port)
     try:
@@ -39,6 +41,8 @@ def main() -> None:
             write_locator_beacon(port=args.port, managed=args.managed)
             logging.info(f'kuresampler2 (managed={args.managed}, port={args.port})')
             patch.apply()
+            if KURE_CONFIG.synth_backend == 'wavehax':
+                get_vocoder(KURE_CONFIG.wavehax_file)  # 最初の音を待たせない
             server.run(port=args.port)
     except Timeout:
         logging.warning(f"Another instance is running (lock '{lock_file_path}' is held). Exiting.")

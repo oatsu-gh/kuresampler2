@@ -45,7 +45,7 @@
 | ---------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `backend.resampler.Resampler`      | **継承** `KureResampler(Resampler)`       | `get_features` (llsm 用のキャッシュキー)、`generate_features` (llsm の分析と layer1 flag)、`resample` (丸ごと) を override する。`__init__` と `render` は継承する                               |
 | `config.Config`                    | **継承** `KureConfig(Config)` (dataclass) | llsm と wavehax の設定を追加する。kuresampler2 側のコードは `KURE_CONFIG` だけを参照する。上流の `CONFIG` は server が使う項目 (max_workers 等) のためだけに残す。`config.CONFIG` は書き換えない |
-| `backend.models.initialize_models` | **呼ばない** (patch しない)               | 上流の `models.*` を使うのは `resample` だけで、これは override する。自前の `kuresampler2/models.py` で wavehax を読み込む                                                                      |
+| `backend.models.initialize_models` | **呼ばない** (patch しない)               | 上流の `models.*` を使うのは `resample` だけで、これは override する。自前の `kuresampler2/vocoder.py` で wavehax を読み込む                                                                      |
 | `hifiserver.py` の `__main__`      | **import して再構成**                     | `parse_server_cli_args`、`apply_managed_runtime_config`、`write_locator_beacon`、`get_lock_file_path` を import し、`kuresampler2_server.py` で同じ流れ (約 20 行) を組む                        |
 | `backend.server.Resampler`         | **monkeypatch (唯一)**                    | `handle` 内の `partial(Resampler, …)` が module global を参照するので、継承では差し替えられない。server.py をコピーすると追従が重くなるので、1 行の patch のほうが保守しやすい                   |
 
@@ -78,13 +78,12 @@ L2R 由来のファイルには、出典と GPL-3 をヘッダーに明記する
 | ファイル (見積もり行数)                                             | 内容                                                                                                                  |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `kuresampler2/config.py` (~60)                                      | `KureConfig(Config)` と `KURE_CONFIG`。wavehax と llsm の設定 (hop と NFFT は引数化)                                  |
-| `kuresampler2/models.py` (~60)                                      | wavehax の読み込みと warmup                                                                                           |
 | `kuresampler2/patch.py` (~20)                                       | `apply()`: `backend.server.Resampler = KureResampler` のみ                                                            |
 | `kuresampler2/features.py` (~120)                                   | `nnsvs.llsm` の analyze/encode のラッパー、npz キャッシュ                                                             |
 | `kuresampler2/timing.py` (~120)                                     | 上流から移した時間の対応の計算 (純関数で、出力フレームごとの原音時刻を返す)                                           |
-| `kuresampler2/vocoder.py` (~150)                                    | wavehax (aux=[hmc, src]、f0 は無声 0) と、llsm の decode + 合成 (debug)                                               |
+| `kuresampler2/vocoder.py` (~150)                                    | wavehax (ONNX) の読み込みと合成。PyTorch は使わない。0/1 の V/UV と有声度をクラスで分ける                             |
 | `kuresampler2/resampler.py` (~200)                                  | `KureResampler`                                                                                                       |
-| `kuresampler2_server.py` (~50)                                      | hifiserver の helper を import → lock → `kuresampler2.models.initialize()` → `patch.apply()` → `backend.server.run()` |
+| `kuresampler2_server.py` (~50)                                      | hifiserver の helper を import → lock → `patch.apply()` → wavehax の読み込み → `backend.server.run()` |
 | `tests/` (~300)                                                     | contract test、timing が上流と一致するか、stretch の単体テスト、分析 → 合成の smoke test                              |
 | `requirements-kuresampler2.txt`、`NOTICE`、`README_kuresampler2.md` | 依存 (nnsvs、pyllsm2、wavehax)、ライセンスの表記                                                                      |
 

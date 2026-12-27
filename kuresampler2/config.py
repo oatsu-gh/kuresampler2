@@ -1,6 +1,7 @@
 """kuresampler2 の設定。上流の ``config.CONFIG`` は書き換えず、``KURE_CONFIG`` を使う。"""
 
 import dataclasses
+from pathlib import Path
 
 from config import Config
 
@@ -16,10 +17,11 @@ class KureConfig(Config):
     sample_rate: int = 48000
     frame_period: float = 5.0  # ms。sample_rate * frame_period / 1000 は整数にする
     nfft: int = 2048  # layer1 の VT の FFT 長 (nnsvs.llsm.NFFT と一致させる)
-    synth_backend: str = 'llsm'  # 'llsm' (pyllsm2 の debug 合成) / 'wavehax' (保留)
+    synth_backend: str = 'llsm'  # 'llsm' (pyllsm2 の直接合成) / 'wavehax' (vocoder.py)
+    wavehax_path: str = './models/wavehax/model.onnx'  # 相対パスは repo root から
     f0_floor: float = 60.0
     f0_ceil: float = 1100.0
-    synth_seed: int | None = 0  # libllsm2 の雑音生成の seed (None で固定しない)
+    synth_seed: int | None = 0  # 雑音 (libllsm2 と wavehax の励起) の seed (None で固定しない)
 
     def __post_init__(self) -> None:
         """上流の検査に加え、hop が整数になることを確認する。"""
@@ -33,6 +35,11 @@ class KureConfig(Config):
         """LLSM の hop (samples)。"""
         hop = self.sample_rate * self.frame_period / 1000
         return int(hop) if float(hop).is_integer() else hop
+
+    @property
+    def wavehax_file(self) -> Path:
+        """``wavehax_path`` の絶対パス。"""
+        return Path(__file__).resolve().parent.parent / self.wavehax_path
 
     @property
     def thop(self) -> float:

@@ -24,9 +24,10 @@
 | `kuresampler2/pitch.py` | layer1 のピッチシフト (vt 補償、psi 拡張) | GPL-3 (L2R 由来) |
 | `kuresampler2/flags.py` | UTAU flag の layer1 処理、F / T の解析 | GPL-3 (L2R 由来) |
 | `kuresampler2/layer1_utils.py` | 共通の補間・ノイズ関数 | GPL-3 (L2R 由来) |
+| `kuresampler2/vocoder.py` | wavehax (ONNX) の合成。0/1 の V/UV と有声度をクラスで分ける | GPL-3 (励起は wavehax、MIT 由来) |
 | `kuresampler2/patch.py` | `backend.server.Resampler` の差し替え | GPL-3 |
 | `kuresampler2_server.py` | `hifiserver.py` の代わりの起動スクリプト | GPL-3 |
-| `tests/test_kure_*.py`, `tests/test_{stretch,pitch,noise_texture,flags}.py` | 契約・timing 一致・UTAU ノート列・layer1 のテスト | GPL-3 |
+| `tests/test_kure_*.py`, `tests/test_{stretch,pitch,noise_texture,flags,vocoder}.py` | 契約・timing 一致・UTAU ノート列・layer1 のテスト | GPL-3 |
 | `requirements-kuresampler2.txt`, `NOTICE`, `README_kuresampler2.md`, `Plan.md` | 依存・ライセンス表記・説明・設計 | - |
 
 ## 上流への介入点

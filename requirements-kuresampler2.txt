@@ -2,7 +2,6 @@
 nnsvs  # LLSM 分析 (nnsvs.llsm), oatsu-gh fork
 pyllsm2  # libllsm2 の wrapper (GPL-3)
 pyworld  # F0 推定 (Harvest)
-# wavehax  # 合成 (保留: 本学習の後)
 # test 用
 PyWavTool
 pytest

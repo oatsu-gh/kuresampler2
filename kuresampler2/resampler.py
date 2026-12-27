@@ -28,6 +28,7 @@ from util.parse_utau import midi_to_hz
 
 from kuresampler2.config import KURE_CONFIG
 from kuresampler2.timing import resample_timing
+from kuresampler2.vocoder import get_vocoder
 from nnsvs import llsm
 
 _NULL_OUTPUTS = ('nul', r'\\.\nul', '//./nul', '/dev/null')
@@ -171,6 +172,21 @@ def _to_rate(x: np.ndarray, fs_in: int, fs_out: int) -> np.ndarray:
     return resample_poly(x, fs_out // g, fs_in // g)
 
 
+def synthesize(p: LLSMParams) -> np.ndarray:
+    """設定の ``synth_backend`` で合成する。"""
+    cfg = KURE_CONFIG
+    fs = cfg.sample_rate
+    if cfg.synth_backend == 'llsm':
+        return llsm.synthesize(p, fs, cfg.frame_period, seed=cfg.synth_seed)
+    if cfg.synth_backend != 'wavehax':
+        raise ValueError(f'unknown synth_backend {cfg.synth_backend!r}')
+    voc = get_vocoder(cfg.wavehax_file)
+    if (voc.sample_rate, voc.hop) != (fs, cfg.hop):
+        raise ValueError(f'the model needs {voc.sample_rate} Hz / hop {voc.hop}')
+    hmc, src = llsm.encode(p, fs, psdres_stats=True)
+    return voc.synthesize(hmc, src, p.f0, seed=cfg.synth_seed)
+
+
 # ---------------------------------------------------------------- resampler
 class KureResampler(Resampler):
     """LLSM layer1 を使う ``Resampler``。設定は ``KURE_CONFIG`` を参照する。"""
@@ -278,9 +294,7 @@ class KureResampler(Resampler):
         flags = {**self.flags, **self.extra_flags}
         p = apply_flags(p, flags, fs=fs, nfft=cfg.nfft, pitch_ratio=pitch_ratio)
         p = shift_pitch(p, f0_render, fs=fs, nfft=cfg.nfft)
-        if cfg.synth_backend != 'llsm':
-            raise NotImplementedError(f'synth_backend {cfg.synth_backend!r} is not supported yet')
-        wav = llsm.synthesize(p, fs, cfg.frame_period, seed=cfg.synth_seed)
+        wav = synthesize(p)
         cut_l = max(0, int(tm.new_start * fs))
         cut_r = max(cut_l + 1, int(tm.new_end * fs))
         render = wav[cut_l:cut_r]
